@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Family Tree</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='7' r='4' fill='%237f6df2'/%3E%3Ccircle cx='7' cy='24' r='4' fill='%23999'/%3E%3Ccircle cx='25' cy='24' r='4' fill='%23999'/%3E%3Cpath d='M16 7L7 24M16 7l9 17' stroke='%23bbb' stroke-width='1.5'/%3E%3C/svg%3E" />
+  <link rel="preload" href="https://cdn.jsdelivr.net/npm/@excalidraw/excalidraw@0.18.0/dist/prod/fonts/Virgil/Virgil-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Sign-in screen -->
+  <section id="auth" class="auth hidden" aria-label="Sign in">
+    <div class="card sketchy auth-card">
+      <h1>Family Tree</h1>
+      <p class="muted">A private map of your family's health.</p>
+      <form id="auth-form" autocomplete="on">
+        <label>Email
+          <input id="auth-email" type="email" required autocomplete="email" />
+        </label>
+        <label>Password
+          <input id="auth-password" type="password" required minlength="8" autocomplete="current-password" />
+        </label>
+        <button id="auth-submit" class="btn primary" type="submit">Sign in</button>
+      </form>
+      <p class="auth-switch">
+        <span id="auth-switch-text">No account yet?</span>
+        <button id="auth-switch" class="link" type="button">Create one</button>
+      </p>
+      <p id="auth-msg" class="msg" role="status"></p>
+    </div>
+  </section>
+
+  <!-- App -->
+  <main id="app" class="hidden">
+    <canvas id="graph" aria-label="Family graph"></canvas>
+
+    <header class="brand">Family Tree</header>
+
+    <nav class="toolbar sketchy" aria-label="Tools">
+      <button id="tool-add" class="tool" title="Add person (A)">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg>
+        <span>Add</span>
+      </button>
+      <button id="tool-connect" class="tool" title="Connect two people (C)">
+        <svg viewBox="0 0 24 24"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="7" r="3"/><path d="M8.5 15l7-6"/></svg>
+        <span>Connect</span>
+      </button>
+      <button id="tool-fit" class="tool" title="Fit to screen (F)">
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        <span>Fit</span>
+      </button>
+      <span class="sep"></span>
+      <button id="tool-export" class="tool" title="Download all data as a CSV file">
+        <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/></svg>
+        <span>Export</span>
+      </button>
+      <button id="tool-import" class="tool" title="Load people and connections from a CSV file">
+        <svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19h14"/></svg>
+        <span>Import</span>
+      </button>
+      <input id="import-file" type="file" accept=".csv,text/csv" hidden />
+      <span class="sep"></span>
+      <input id="search" class="search" type="search" placeholder="Search…" aria-label="Search people" />
+    </nav>
+
+    <div class="top-right">
+      <button id="sign-out" class="btn ghost" title="Sign out">Sign out</button>
+    </div>
+
+    <aside id="patterns" class="patterns card sketchy" aria-label="Conditions">
+      <div class="patterns-head">
+        <h2>Conditions &amp; traits</h2>
+        <button id="patterns-toggle" class="link small" type="button">hide</button>
+      </div>
+      <p class="muted small">Tap one to see who has it.</p>
+      <ul id="pattern-list"></ul>
+    </aside>
+
+    <div id="hint" class="hint" role="status"></div>
+
+    <div class="legend">
+      <span><i class="l-pat"></i>paternal family</span>
+      <span><i class="l-mat"></i>maternal family</span>
+      <span><b class="l-cond">•</b>condition</span>
+      <span><b class="l-trait">•</b>trait</span>
+    </div>
+
+    <div class="zoom sketchy">
+      <button id="zoom-out" title="Zoom out">−</button>
+      <span id="zoom-level">100%</span>
+      <button id="zoom-in" title="Zoom in">+</button>
+    </div>
+
+    <!-- Person panel -->
+    <aside id="panel" class="panel card sketchy hidden" aria-label="Person">
+      <div class="panel-head">
+        <input id="p-name" class="title-input" placeholder="Name" aria-label="Name" />
+        <button id="panel-close" class="icon-btn" title="Close (Esc)">×</button>
+      </div>
+      <div class="grid2">
+        <label>Relation<input id="p-relation" placeholder="e.g. Grandmother, Uncle" /></label>
+        <label>Age<input id="p-age" type="number" min="0" max="149" inputmode="numeric" /></label>
+      </div>
+      <label>Side
+        <select id="p-side">
+          <option value="">—</option>
+          <option value="maternal">Maternal</option>
+          <option value="paternal">Paternal</option>
+          <option value="self">Me &amp; siblings</option>
+          <option value="other">Other</option>
+        </select>
+      </label>
+      <div class="field">
+        <span class="field-label">Conditions</span>
+        <div id="p-conditions" class="chips"></div>
+        <input id="p-condition-input" placeholder="Add a condition, press Enter" list="condition-options" />
+      </div>
+      <div class="field">
+        <span class="field-label">Traits</span>
+        <div id="p-traits" class="chips trait"></div>
+        <input id="p-trait-input" placeholder="Add a trait, press Enter" list="trait-options" />
+      </div>
+      <label>Notes<textarea id="p-notes" rows="3" placeholder="Medicines, dates, doctors…"></textarea></label>
+
+      <div class="field">
+        <span class="field-label">Connections</span>
+        <ul id="p-links" class="links"></ul>
+        <div class="connect-row">
+          <select id="c-kind" aria-label="Connection type">
+            <option value="parent-of">is parent of</option>
+            <option value="child-of">is child of</option>
+            <option value="spouse">is spouse of</option>
+            <option value="sibling">is sibling of</option>
+          </select>
+          <select id="c-target" aria-label="Person"></select>
+          <button id="c-add" class="btn small">Link</button>
+        </div>
+      </div>
+
+      <div class="panel-foot">
+        <span id="save-state" class="muted small"></span>
+        <button id="p-delete" class="btn danger small">Delete person</button>
+      </div>
+    </aside>
+
+    <!-- Connect popover -->
+    <div id="connect-pop" class="pop card sketchy hidden" role="dialog" aria-label="Choose connection">
+      <p id="connect-pop-text"></p>
+      <div class="pop-actions">
+        <button data-kind="parent-of" class="btn small"></button>
+        <button data-kind="child-of" class="btn small"></button>
+        <button data-kind="spouse" class="btn small">Spouses</button>
+        <button data-kind="sibling" class="btn small">Siblings</button>
+        <button data-kind="cancel" class="btn ghost small">Cancel</button>
+      </div>
+    </div>
+
+    <datalist id="condition-options"></datalist>
+    <datalist id="trait-options"></datalist>
+    <div id="toast" class="toast" role="status"></div>
+  </main>
+
+  <div id="loading" class="loading">Loading…</div>
+
+  <script src="/config.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
